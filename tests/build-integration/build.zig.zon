@@ -1,0 +1,10 @@
+.{
+    .name = .zint_build_integration,
+    .version = "0.0.0",
+    .fingerprint = 0x4e5f94d66d41bba8,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .zint = .{ .path = "../.." },
+    },
+    .paths = .{""},
+}

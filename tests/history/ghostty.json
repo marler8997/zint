@@ -1,0 +1,322 @@
+[
+  {
+    "commit": "2a2bfadccc",
+    "file": "src/apprt/gtk/winproto/wayland/Globals.zig",
+    "lines": [86, 100],
+    "bug": "context-lifetime",
+    "scope": "file",
+    "notes": "init registers `self` as the wl registry listener data, but deinit frees self without destroying the registry or bound globals, so a later global_remove event walks freed memory. Fix destroys the proxies before freeing and adds an errdefer in init."
+  },
+  {
+    "commit": "65ff54c67d",
+    "file": "src/terminal/Screen.zig",
+    "lines": [1040],
+    "bug": "invalidation-indirect",
+    "scope": "cross-file",
+    "notes": "cursorDownScroll calls pages.grow(), which can prune the page holding the cursor; the same-page fast path then calls cursorMarkDirty through the cached cursor.page_row pointing into the freed page. Fix detects the prune and rebuilds cursor state on the new page."
+  },
+  {
+    "commit": "a412480131",
+    "file": "src/terminal/tmux/viewer.zig",
+    "lines": [903],
+    "bug": "stored-escape",
+    "scope": "function",
+    "notes": "The `.windows` action stores `windows.items`, a slice of a local ArrayList freed by `defer windows.deinit` on return, into the caller's actions list. Fix points the action at the long-lived self.windows.items instead."
+  },
+  {
+    "commit": "5909690de1",
+    "file": "src/config/Config.zig",
+    "lines": [8923],
+    "bug": "shallow-copy",
+    "scope": "cross-file",
+    "notes": "RepeatableCommand.clone shallow-copied value_c, whose Command.C structs hold string pointers into the source config's memory; freeing the source left the clone dangling. Fix rebuilds the C mirror from the cloned commands."
+  },
+  {
+    "commit": "6cd684d5d3",
+    "file": "src/apprt/gtk/class/surface.zig",
+    "lines": [856, 858],
+    "bug": "uaf-refcount",
+    "scope": "cross-file",
+    "notes": "bindIsSplit stored the GBinding returned by bindProperty without taking a ref; the binding is freed when the source SplitTree finalizes, so the next bindIsSplit calls unbind() on a stale pointer. Fix takes an extra ref and unrefs on replace/dispose."
+  },
+  {
+    "commit": "33cda4dc5d",
+    "file": "src/terminal/Terminal.zig",
+    "lines": [1333, 1404, 1407],
+    "bug": "invalidation-indirect",
+    "scope": "cross-file",
+    "notes": "print holds raw cell pointers (prev.cell, new_rac.cell) across printCell/appendGrapheme calls that can grow and replace the page, then appends graphemes through the dangling pointer. Fix re-reads the cell through the cursor after operations that can replace the page."
+  },
+  {
+    "commit": "0060d89b5b",
+    "file": "src/Surface.zig",
+    "lines": [2955, 2956],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "The encoded key request returned by encodeKey leaks if appending it to sequence_queued fails. Fix frees req in the append error path (and removes an over-broad errdefer in keyCallback that could free a queued request)."
+  },
+  {
+    "commit": "d0c516f8f3",
+    "file": "src/terminal/kitty/graphics_storage.zig",
+    "lines": [338, 339],
+    "bug": "leak",
+    "scope": "function",
+    "notes": "addPlacement overwrote an existing placement found by getOrPut without deinit, leaking its tracked pin. Fix deinits the old value when found_existing."
+  },
+  {
+    "commit": "957ed21d5c",
+    "file": "src/Surface.zig",
+    "lines": [875, 876],
+    "bug": "leak",
+    "scope": "cross-file",
+    "notes": "queueIo takes ownership of the message, but in readonly mode it returned early on `.write_alloc` without freeing the allocated payload. Fix frees v.data before returning."
+  },
+  {
+    "commit": "ab82b8ab72",
+    "file": "src/Surface.zig",
+    "lines": [2333, 2334, 2344],
+    "bug": "use-after-free",
+    "scope": "cross-file",
+    "notes": "setSelection copies the previous selection, calls Screen.select which deinits the previous selection's tracked pins, then compares against them via sel.eql(prev). Fix removes the comparison."
+  },
+  {
+    "commit": "a5550a2dcb",
+    "file": "src/cli/ssh-cache/DiskCache.zig",
+    "lines": [315, 325, 327],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "readEntries never freed the entries map (and its owned keys/values) when a later dupe/getOrPut failed; the unconditional `errdefer alloc.free(hostname)` could also double-free after hostname was freed in the duplicate branch. Fix adds errdefer deinitEntries and tracks ownership with optionals."
+  },
+  {
+    "commit": "3fdff49a82",
+    "file": "src/font/SharedGrid.zig",
+    "lines": [96, 97, 100],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "init allocates the codepoints and glyphs maps with ensureTotalCapacity, but a later failure (glyphs capacity, reloadMetrics) leaks them. Fix adds errdefer deinit after each."
+  },
+  {
+    "commit": "b606b71cda",
+    "file": "src/font/SharedGrid.zig",
+    "lines": [258, 262],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "renderGlyph inserts a cache slot via getOrPut, and if a later try (getPresentation, atlas grow, render) fails it leaves an uninitialized value in the glyph cache that later lookups read. Fix adds errdefer removeByPtr."
+  },
+  {
+    "commit": "64ccad3a75",
+    "file": "src/terminal/search/screen.zig",
+    "lines": [488, 494, 508],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "The errdefer for `results` only freed the list buffer, not the cloned FlattenedHighlight items already appended, so a failing append/appendSlice leaked them. Fix deinits each item in the errdefer."
+  },
+  {
+    "commit": "c1b22a8041",
+    "file": "src/terminal/Screen.zig",
+    "lines": [2415, 2416],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "The map string from dupeZ leaks if pins.toOwnedSlice fails in the same struct initializer (the errdefer for the map comes after). Fix allocates both into locals with their own errdefer."
+  },
+  {
+    "commit": "baa9dd6b2a",
+    "file": "src/terminal/PageList.zig",
+    "lines": [423, 425, 427],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "initPages creates a node from the pool and then allocates the page buffer; if the buffer allocation fails the node leaks, and non-pooled page buffers from earlier iterations are never freed. Fix adds errdefer for the node and for non-standard pages in the list."
+  },
+  {
+    "commit": "e3c39ed502",
+    "file": "src/renderer/cell.zig",
+    "lines": [119, 120, 127, 132],
+    "bug": "stored-escape",
+    "scope": "function",
+    "notes": "resize stores bg_cells/fg_rows into self and then does more fallible allocations; on failure the errdefers free those buffers while self still points at them, so a later deinit double-frees. Fix finishes all fallible work before swapping into self."
+  },
+  {
+    "commit": "2d9c83dbb7",
+    "file": "src/termio/shell_integration.zig",
+    "lines": [356],
+    "bug": "stack-escape",
+    "scope": "function",
+    "notes": "setupBash builds the command with a ShellCommandBuilder backed by a local stackFallback(4096) allocator and returns cmd.toOwnedSlice(), which can point into the function's stack buffer. Fix dupes the string into the caller's allocator."
+  },
+  {
+    "commit": "652f6f1deb",
+    "file": "src/termio/Exec.zig",
+    "lines": [1516],
+    "bug": "use-after-free",
+    "scope": "cross-file",
+    "notes": "execCommand returned the `.direct` argv slice borrowed from the config, which can be freed while the command is still in use. Fix clones the command into the caller's allocator."
+  },
+  {
+    "commit": "3ce043123b",
+    "file": "src/terminal/PageList.zig",
+    "lines": [2398, 2399],
+    "bug": "use-after-free",
+    "scope": "file",
+    "notes": "eraseRows calls erasePage(chunk.node), which destroys the node, then reads chunk.node.data.size.rows. Fix reads the row count before erasing."
+  },
+  {
+    "commit": "be51f3e729",
+    "file": "src/terminal/page.zig",
+    "lines": [2048],
+    "bug": "undefined-read",
+    "scope": "function",
+    "notes": "Cell.init sets a narrow member of a packed union, leaving the remaining bits of the u64 cell undefined; later whole-cell compares read them. Fix starts from a zeroed bitcast."
+  },
+  {
+    "commit": "566062c0a5",
+    "file": "src/terminal/Tabstops.zig",
+    "lines": [131],
+    "bug": "undefined-read",
+    "scope": "function",
+    "notes": "resize allocates the new tabstop array and copies only the old prefix, so the tail is left undefined and later tabstop reads use it. Fix memsets the new buffer to zero."
+  },
+  {
+    "commit": "42f0c05d7e",
+    "file": "src/terminal/osc.zig",
+    "lines": [443, 496],
+    "bug": "undefined-read",
+    "scope": "file",
+    "notes": "Parser.init leaves `command` undefined, and reset switches on self.command, reading the undefined tag. Fix initializes command to a new `.invalid` variant."
+  },
+  {
+    "commit": "4c4d3cfc3f",
+    "file": "src/font/Atlas.zig",
+    "lines": [296, 299, 305],
+    "bug": "stored-escape",
+    "scope": "function",
+    "notes": "grow sets `defer alloc.free(data_old)` and an errdefer that restores `self.data = data_old`; if nodes.append fails both run, leaving self.data pointing at freed memory. Fix reserves all resources before mutating state."
+  },
+  {
+    "commit": "d2ec05a102",
+    "file": "src/terminal/PageList.zig",
+    "lines": [246],
+    "bug": "undefined-read",
+    "scope": "cross-file",
+    "notes": "The viewport pin created from the pool is left uninitialized and stored in the PageList; clone later reads it. Fix initializes it to the first page."
+  },
+  {
+    "commit": "16233b16e7",
+    "file": "src/apprt/gtk/notebook_adw.zig",
+    "lines": [128, 146],
+    "bug": "use-after-free",
+    "scope": "cross-file",
+    "notes": "closeTab defers `self.forcing_close = false`, but closing the last page destroys the window, which frees the notebook `self`, so the deferred write hits freed memory. Fix skips the reset when the last page was closed."
+  },
+  {
+    "commit": "e9edd21bed",
+    "file": "src/os/open.zig",
+    "lines": [60, 65, 72, 73],
+    "bug": "stack-escape",
+    "scope": "function",
+    "notes": "openCommand returns a std.process.Child whose argv is an address-of array literal (&.{ \"xdg-open\", url }) on openCommand's stack, which dangles after return. Fix inlines the construction into the caller so the argv stays live."
+  },
+  {
+    "commit": "8f0dcb9d91",
+    "file": "src/terminal/Screen.zig",
+    "lines": [622, 623],
+    "bug": "invalidation-indirect",
+    "scope": "file",
+    "notes": "cursorAbsolute passes page_pin to cursorChangePin, which may increase page capacity and replace the node, then calls page_pin.rowAndCell() on the stale node. Fix reads through self.cursor.page_pin instead."
+  },
+  {
+    "commit": "e187a412fa",
+    "file": "src/input/Binding.zig",
+    "lines": [1386, 1394],
+    "bug": "shallow-copy",
+    "scope": "cross-file",
+    "notes": "Set.clone copied the bindings map shallowly, leaving leaf actions holding slices (e.g. text, csi) owned by the source config; freeing the source left the clone dangling. Fix deep-clones each leaf action."
+  },
+  {
+    "commit": "4ef2240618",
+    "file": "src/cli/args.zig",
+    "lines": [260, 261, 274, 275],
+    "bug": "undefined-read",
+    "scope": "function",
+    "notes": "An optional field was set to `undefined` and then unwrapped with `.?` to call parseCLI, which reads the undefined null flag (it reads as null in ReleaseFast). Fix parses into a temporary and assigns it."
+  },
+  {
+    "commit": "f8a8b0464c",
+    "file": "src/config/Config.zig",
+    "lines": [3481, 3483],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "RepeatableString.clone clones the list, then dupes each string in place; if a dupeZ fails, the list and the earlier dupes leak. Fix uses initCapacity with an errdefer that frees the items and the list."
+  },
+  {
+    "commit": "4b4a5b2411",
+    "file": "src/renderer/metal/IOSurfaceLayer.zig",
+    "lines": [43],
+    "bug": "context-lifetime",
+    "scope": "cross-file",
+    "notes": "release drops our layer reference but leaves display_cb/display_ctx (the renderer) registered; the view can keep the layer alive and invoke the callback with the freed renderer. Fix clears the callback before releasing."
+  },
+  {
+    "commit": "cfce1cd56c",
+    "file": "src/terminal/Screen.zig",
+    "lines": [2464, 2470],
+    "bug": "use-after-free",
+    "scope": "file",
+    "notes": "startHyperlinkOnce calls endHyperlink, which frees the current cursor hyperlink, then dupes `source`, whose slices may alias that freed hyperlink. Fix dupes first and ends the previous hyperlink afterwards."
+  },
+  {
+    "commit": "b624cfe262",
+    "file": "src/terminal/Screen.zig",
+    "lines": [284],
+    "bug": "undefined-read",
+    "scope": "cross-file",
+    "notes": "Screen.reset passes `undefined` as the terminal to kitty_images.delete, which dereferences it to untrack placement pins. Fix calls deinit with the screen and reinitializes the storage."
+  },
+  {
+    "commit": "a3bb2df94f",
+    "file": "src/apprt/gtk/notebook_adw.zig",
+    "lines": [148, 153],
+    "bug": "use-after-free",
+    "scope": "cross-file",
+    "notes": "On old libadwaita, closeTab unrefs tab.box, which frees the Tab, then reads tab.window.window to destroy the window. Fix captures the window pointer before the unref."
+  },
+  {
+    "commit": "15a9c191d3",
+    "file": "src/terminal/osc.zig",
+    "lines": [357],
+    "bug": "double-free",
+    "scope": "file",
+    "notes": "reset deinits the kitty_color_protocol list but leaves self.command holding it, so a second reset frees it again. Fix resets command to a non-owning variant after deinit."
+  },
+  {
+    "commit": "38060978e2",
+    "file": "src/termio/Exec.zig",
+    "lines": [406, 428],
+    "bug": "stack-escape",
+    "scope": "function",
+    "notes": "args is set to `&[_][]const u8{argv0_override orelse path}`, a runtime array literal on init's stack, and is stored in the returned Subprocess. Fix dupes it into the arena."
+  },
+  {
+    "commit": "e1996ad1e5",
+    "file": "src/os/file.zig",
+    "lines": [55, 60],
+    "bug": "stack-escape",
+    "scope": "function",
+    "notes": "On Windows, tmpDir converts TMP into a local stack buffer and returns buf[0..len]. Fix allocates the result with a caller-provided allocator."
+  },
+  {
+    "commit": "d287e741b1",
+    "file": "src/apprt/embedded.zig",
+    "lines": [560, 563],
+    "bug": "undefined-read",
+    "scope": "cross-file",
+    "notes": "nomod_state is declared undefined and passed by pointer to keymap.translate, which reads the dead-key state as input. Fix zero-initializes it."
+  },
+  {
+    "commit": "89fe07271e",
+    "file": "src/font/Group.zig",
+    "lines": [462, 471, 478],
+    "bug": "leak",
+    "scope": "function",
+    "notes": "Each deferred face returned by disco_it.next() is owned by the caller, but the loop `continue`s past faces without the codepoint (and breaks when addFace fails) without deinit. Fix deinits the deferred face on those paths."
+  }
+]

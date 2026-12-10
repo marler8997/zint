@@ -1,0 +1,322 @@
+[
+  {
+    "commit": "dbc0a15080",
+    "file": "lib/compiler/Maker/Step/Compile.zig",
+    "lines": [1306],
+    "bug": "stored-escape",
+    "scope": "cross-file",
+    "notes": "`query` is a by-value local and `dynamic_linker.get()` returns a slice into the DynamicLinker's inline buffer; that slice is appended to the longer-lived zig_args. Fixed by duping into the arena."
+  },
+  {
+    "commit": "022c76fc89",
+    "file": "lib/std/Build/Module.zig",
+    "lines": [602],
+    "bug": "block-escape",
+    "scope": "cross-file",
+    "notes": "`|dynamic_linker|` captures a copy; `get()` returns a slice into that block-local copy's buffer, which is appended to zig_args and used after the block. Fixed by capturing `|*dynamic_linker|`."
+  },
+  {
+    "commit": "69d65ae472",
+    "file": "lib/compiler/Maker.zig",
+    "lines": [1331],
+    "bug": "block-escape",
+    "scope": "function",
+    "notes": "`tmp_dir_sub_path` is a runtime `++` array living in the loop body; `config_tmp_path.sub_path` points at it and is carried out of the `cp:` loop via `break :cp`. Fixed by arena-duping the path."
+  },
+  {
+    "commit": "5a625d5f3c",
+    "file": "lib/std/debug.zig",
+    "lines": [1103],
+    "bug": "leak",
+    "scope": "cross-file",
+    "notes": "On unwindFrame error the iterator union is overwritten with `.fp` without deinit'ing the active `.di` unwind_context, leaking its resources. Fixed by calling unwind_context.deinit() first."
+  },
+  {
+    "commit": "d2317110c0",
+    "file": "lib/compiler/Maker/Fetch.zig",
+    "lines": [1317],
+    "bug": "undefined-read",
+    "scope": "function",
+    "notes": "bufPrint result is discarded and the whole `want_oid_buf` (max length, tail undefined for shorter SHA-1 OIDs) is passed to session.fetch. Fixed by passing the printed slice."
+  },
+  {
+    "commit": "68bed7b461",
+    "file": "src/Sema.zig",
+    "lines": [25775, 25780],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "Error msg allocated by errMsg leaks if the following `try sema.errNote` fails. Fixed with errdefer msg.destroy."
+  },
+  {
+    "commit": "1d750d7067",
+    "file": "lib/compiler/Maker/Step/Run.zig",
+    "lines": [1461, 1463, 1497],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "stdout_bytes/stderr_bytes are gpa-owned slices that leak if the next toOwnedSlice or `try child.wait` fails (TODO comments admit it). Fixed by allocating from an arena."
+  },
+  {
+    "commit": "5b022623cf",
+    "file": "lib/compiler/Maker/Step/Compile.zig",
+    "lines": [994, 995],
+    "bug": "leak",
+    "scope": "cross-file",
+    "notes": "Ownership of step.result_error_bundle is moved into local `actual_eb` and the field cleared, but the local is never deinit'ed. Fixed with defer actual_eb.deinit."
+  },
+  {
+    "commit": "11c3b4bd41",
+    "file": "lib/std/process.zig",
+    "lines": [537, 538, 539],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "Owned stdout slice leaks if stderr.toOwnedSlice or `try child.wait` fails inside the return struct initializer. Fixed by waiting first and adding errdefer for owned_stdout."
+  },
+  {
+    "commit": "0dbcf97551",
+    "file": "lib/std/Io/Threaded.zig",
+    "lines": [4168, 4169],
+    "bug": "leak",
+    "scope": "function",
+    "notes": "The fd opened only to resolve its real path is closed via errdefer, so it leaks on the success path. Fixed by changing to defer."
+  },
+  {
+    "commit": "d2b1aa48ab",
+    "file": "src/Sema.zig",
+    "lines": [2647, 2650],
+    "bug": "double-free",
+    "scope": "file",
+    "notes": "errdefer err_msg.destroy remains active across `return sema.failWithOwnedErrorMsg(...)`, which takes ownership and always returns an error, so the msg is destroyed after being handed off. Fixed by scoping the errdefer to a block before the call."
+  },
+  {
+    "commit": "35e1755c99",
+    "file": "lib/std/zig/system.zig",
+    "lines": [224, 225, 235, 236],
+    "bug": "block-escape",
+    "scope": "cross-file",
+    "notes": "SemanticVersion.parse returns pre/build slices into `uts.release`, a block-local uname buffer; the version is stored into `os`, which outlives the block and is returned. Fixed by nulling pre/build before storing."
+  },
+  {
+    "commit": "d289667856",
+    "file": "lib/std/debug/Pdb.zig",
+    "lines": [173, 185],
+    "bug": "leak",
+    "scope": "function",
+    "notes": "`name_bytes` from reader.readAlloc(gpa) is never freed on any path. Fixed with defer gpa.free."
+  },
+  {
+    "commit": "6219c015d8",
+    "file": "lib/std/Io/Writer.zig",
+    "lines": [326],
+    "bug": "invalidation-indirect",
+    "scope": "cross-file",
+    "notes": "`preserved` slices w.buffer, then vtable.drain (e.g. the Allocating writer) may reallocate the buffer, and the stale slice is memmoved from. Fixed by keeping indices instead of a slice."
+  },
+  {
+    "commit": "7d63e777a4",
+    "file": "lib/std/Build/Cache.zig",
+    "lines": [424],
+    "bug": "leak",
+    "scope": "file",
+    "notes": "addFileInner takes ownership of prefixed_path.sub_path but when the entry already exists it returns without freeing it. Fixed by freeing on found_existing."
+  },
+  {
+    "commit": "b4a0a082dc",
+    "file": "src/codegen.zig",
+    "lines": [70],
+    "bug": "stack-escape",
+    "scope": "function",
+    "notes": "Returns `&.initEmpty()`, a pointer to a runtime temporary on the stack. Fixed with `comptime &.initEmpty()`."
+  },
+  {
+    "commit": "224e39316f",
+    "file": "lib/std/hash/wyhash.zig",
+    "lines": [88],
+    "bug": "block-escape",
+    "scope": "function",
+    "notes": "`input = &scratch` where scratch is declared inside the `if` block; input is used by final1 after the block. Fixed by hoisting scratch."
+  },
+  {
+    "commit": "525466b49d",
+    "file": "lib/std/zig/Ast.zig",
+    "lines": [190, 191],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "extra_data toOwnedSlice result leaks if errors.toOwnedSlice fails in the same struct initializer. Fixed by hoisting with errdefer."
+  },
+  {
+    "commit": "8282565ce5",
+    "file": "lib/std/heap/general_purpose_allocator.zig",
+    "lines": [608, 616],
+    "bug": "invalidation",
+    "scope": "function",
+    "notes": "`entry` from large_allocations.getEntry is held across large_allocations.ensureUnusedCapacity (line 593), then entry.value_ptr is written. Fixed by reserving capacity before the lookup."
+  },
+  {
+    "commit": "4de2b1ea65",
+    "file": "lib/std/process/Child.zig",
+    "lines": [431, 434],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "After child.spawn, an error from collectOutput (or later) returns without killing/waiting the child, leaking the process. Fixed with errdefer child.kill()."
+  },
+  {
+    "commit": "da1ffae7d2",
+    "file": "lib/std/Target/Query.zig",
+    "lines": [556, 568],
+    "bug": "undefined-read",
+    "scope": "function",
+    "notes": "Result-location semantics write the union tag of os_version_max before `orelse break :range` runs, leaving it with an undefined payload when no max version is given. Fixed by checking range_it.next() before assigning."
+  },
+  {
+    "commit": "6188cb8e50",
+    "file": "src/Sema.zig",
+    "lines": [10250, 10255],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "Error msg from errMsg leaks if explainWhyTypeIsComptime or errNote fails. Fixed with errdefer msg.destroy."
+  },
+  {
+    "commit": "421fbd939c",
+    "file": "lib/std/Thread/WaitGroup.zig",
+    "lines": [66],
+    "bug": "leak",
+    "scope": "function",
+    "notes": "The spawned Thread handle is discarded without detach or join, leaking thread resources. Fixed by detaching."
+  },
+  {
+    "commit": "5490021ab7",
+    "file": "lib/std/fs/Dir.zig",
+    "lines": [1221, 1223],
+    "bug": "leak",
+    "scope": "function",
+    "notes": "Intermediate directory handles are closed only via errdefer inside the loop body, which never fires on normal iteration, so each handle leaks. Fixed by closing explicitly after advancing."
+  },
+  {
+    "commit": "ff7ca4b70f",
+    "file": "lib/std/Build/Cache.zig",
+    "lines": [639],
+    "bug": "use-after-free",
+    "scope": "cross-file",
+    "notes": "Trailing file entries are deinit'ed (freeing sub_path), then files.shrinkRetainingCapacity rehashes those freed keys to remove them from the index. Fixed by popping each entry before deinit."
+  },
+  {
+    "commit": "032c2ee9bc",
+    "file": "lib/std/http/Client.zig",
+    "lines": [864],
+    "bug": "use-after-free",
+    "scope": "file",
+    "notes": "`connection` is cached before the redirect loop; a redirect releases it and sets a new req.connection, but the next iteration keeps using the old one. Fixed by reloading inside the loop."
+  },
+  {
+    "commit": "4f8a44cd0f",
+    "file": "src/Package.zig",
+    "lines": [98],
+    "bug": "stack-escape",
+    "scope": "cross-file",
+    "notes": "joined_path points into local `buf` and is passed to Dir.atomicFile, whose returned AtomicFile retains the path, escaping the stack frame. Fixed by having the caller provide the buffer."
+  },
+  {
+    "commit": "38f2172b0a",
+    "file": "src/Compilation.zig",
+    "lines": [1106, 1107],
+    "bug": "leak",
+    "scope": "function",
+    "notes": "Local seen_table hash map is never deinit'ed. Fixed with defer seen_table.deinit."
+  },
+  {
+    "commit": "33644546a0",
+    "file": "src/Sema.zig",
+    "lines": [17630],
+    "bug": "leak",
+    "scope": "function",
+    "notes": "Tuple field name allocated with allocPrintZ(gpa) is never freed (the other branch uses sema.arena). Fixed by using sema.arena."
+  },
+  {
+    "commit": "098a07dc45",
+    "file": "src/link/Elf.zig",
+    "lines": [525],
+    "bug": "invalidation-indirect",
+    "scope": "cross-file",
+    "notes": "gop from anon_decls.getOrPut is held across lowerConst, which can recursively call lowerAnonDecl and grow anon_decls; gop.value_ptr is then written. Fixed by doing get() then a fresh put() after lowering."
+  },
+  {
+    "commit": "ed00afbc4c",
+    "file": "src/link/Coff.zig",
+    "lines": [1508],
+    "bug": "invalidation-indirect",
+    "scope": "file",
+    "notes": "decl_sym pointer into the symbol list is held across allocateSymbol() in the loop, which can grow the list; decl_sym.value is then read. Fixed by re-fetching atom.getSymbol each time."
+  },
+  {
+    "commit": "747440677d",
+    "file": "src/codegen/llvm.zig",
+    "lines": [2508],
+    "bug": "invalidation-indirect",
+    "scope": "cross-file",
+    "notes": "field_types slice from InternPool is held across a loop whose body interns new values (growing InternPool's arrays). Fixed by calling field_types.get(ip) inside the loop."
+  },
+  {
+    "commit": "b642bb92e5",
+    "file": "src/link/Wasm.zig",
+    "lines": [3037],
+    "bug": "invalidation-indirect",
+    "scope": "file",
+    "notes": "`atom` pointer from getAtomPtr is taken before wasm.createAtom() (line 3013) grows the atoms list, then dereferenced in the loop. Fixed by fetching the pointer inside the loop."
+  },
+  {
+    "commit": "f3f554b9b8",
+    "file": "lib/std/json/dynamic.zig",
+    "lines": [97, 111],
+    "bug": "invalidation-indirect",
+    "scope": "cross-file",
+    "notes": "With .alloc_if_needed, `.string`/`.number` tokens borrow the Reader's buffer; they are stored into the Value tree and dangle once the reader refills. Fixed by using .alloc_always."
+  },
+  {
+    "commit": "dd2035735f",
+    "file": "lib/std/debug.zig",
+    "lines": [883, 886],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "di.coff_section_headers is allocated, then subsequent `try`s (getPdbPath etc.) can fail without freeing it. Fixed with errdefer."
+  },
+  {
+    "commit": "2ad073ec6d",
+    "file": "src/link/Plan9.zig",
+    "lines": [444, 744],
+    "bug": "stored-escape",
+    "scope": "cross-file",
+    "notes": "Slices into InternPool string_bytes are stored as long-lived symbol names; string_bytes reallocates as more strings are interned. Fixed by duping the names."
+  },
+  {
+    "commit": "17d0bb5bea",
+    "file": "lib/std/os.zig",
+    "lines": [3701],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "In socket(), the new fd leaks if setSockFlags fails. Fixed with errdefer close(fd)."
+  },
+  {
+    "commit": "17d0bb5bea",
+    "file": "lib/std/os.zig",
+    "lines": [4039],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "In accept(), the accepted socket leaks if setSockFlags fails. Fixed with errdefer close/closesocket."
+  },
+  {
+    "commit": "35550c840b",
+    "file": "src/Module.zig",
+    "lines": [6375],
+    "bug": "invalidation-indirect",
+    "scope": "cross-file",
+    "notes": "test_decl_name is a slice into ip.string_bytes passed as `.bytes` to mod.intern, which appends to string_bytes (possibly reallocating) while copying from it. Fixed by reserving capacity first."
+  },
+  {
+    "commit": "f7f0b9d28f",
+    "file": "lib/std/http/test.zig",
+    "lines": [1142, 1145, 1147],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "test_server allocation (and the listening net_server) leak if listen or Thread.spawn fails inside the initializer. Fixed with errdefers for each."
+  }
+]

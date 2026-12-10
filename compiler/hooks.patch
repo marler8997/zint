@@ -1,0 +1,24 @@
+diff --git a/src/Compilation.zig b/src/Compilation.zig
+index 46083d98be..0bbbd84b3c 100644
+--- a/src/Compilation.zig
++++ b/src/Compilation.zig
+@@ -2983,6 +2983,7 @@ pub fn update(comp: *Compilation, main_progress_node: std.Progress.Node) UpdateE
+     };
+ 
+     try comp.performAllTheWork(main_progress_node, arena);
++    if (comp.zcu) |zcu| @import("zint/zint.zig").finish(zcu);
+ 
+     if (comp.zcu) |zcu| {
+         const active = zcu.acquire();
+diff --git a/src/Zcu/PerThread.zig b/src/Zcu/PerThread.zig
+index 2b963876b3..d482e65a3a 100644
+--- a/src/Zcu/PerThread.zig
++++ b/src/Zcu/PerThread.zig
+@@ -2299,6 +2299,7 @@ fn analyzeFuncBody(
+     tracy_trace.addTextFmt("func_ip_index={d}", .{func_index});
+ 
+     var air = try pt.analyzeFuncBodyInner(func_index, reason);
++    @import("../zint/zint.zig").analyzedFunc(pt, func_index, &air);
+     var air_owned = true;
+     defer if (air_owned) air.deinit(gpa);
+ 

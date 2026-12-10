@@ -1,0 +1,306 @@
+[
+  {
+    "commit": "87a587ef94",
+    "file": "src/lsm/scan_tree.zig",
+    "lines": ["926-928"],
+    "bug": "stale-payload",
+    "scope": "function",
+    "notes": "self.state is reassigned to the .iterating variant while the initializer reads self.state.loading_index (the old payload) via result-location aliasing; fix copies key_exclusive_next to a local first."
+  },
+  {
+    "commit": "9a62e0b0bb",
+    "file": "src/clients/java/src/client.zig",
+    "lines": [109, 115, 125],
+    "bug": "leak",
+    "scope": "function",
+    "notes": "When client.submit() fails, the heap-allocated packet and the JNI global reference are never released; fix deletes the global ref and destroys the packet in the catch."
+  },
+  {
+    "commit": "42073c0dbb",
+    "file": "src/io/common.zig",
+    "lines": [136, 143, 148],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "File opened by createFile leaks if file.sync() or fsync(dir_fd) fails; fix adds errdefer file.close()."
+  },
+  {
+    "commit": "518b8138e4",
+    "file": "src/lsm/segmented_array.zig",
+    "lines": [161],
+    "bug": "leak",
+    "scope": "cross-file",
+    "notes": "SegmentedArray.reset() nulls out node pointers without releasing them to the NodePool, leaking pool nodes; fix releases each node before clearing."
+  },
+  {
+    "commit": "8968c63aee",
+    "file": "src/testing/cluster.zig",
+    "lines": [273, 279],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "Tracers initialized in a loop are not deinit'd if a later Tracer.init or the subsequent allocation fails; fix adds per-iteration and post-loop errdefers."
+  },
+  {
+    "commit": "2d57c8de5c",
+    "file": "src/vopr.zig",
+    "lines": [993, 997],
+    "bug": "leak",
+    "scope": "function",
+    "notes": "replicas_missing_ops is only freed by errdefer, so it leaks on the success path; fix changes errdefer to defer."
+  },
+  {
+    "commit": "814a050bc4",
+    "file": "src/state_machine/auditor.zig",
+    "lines": [214],
+    "bug": "leak",
+    "scope": "file",
+    "notes": "query_intersections allocated in AccountingAuditor.init is never freed in deinit(); fix adds the free."
+  },
+  {
+    "commit": "45d9c31a12",
+    "file": "src/testing/vortex/faulty_network.zig",
+    "lines": [495, 531, 533],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "The errdefer closing listen_fd is scoped to one loop iteration, so sockets from earlier iterations leak when bind/listen fails later; fix tracks proxies_initialized with a function-level errdefer."
+  },
+  {
+    "commit": "c849b7680c",
+    "file": "src/multiversioning.zig",
+    "lines": [1223],
+    "bug": "use-after-free",
+    "scope": "function",
+    "notes": "Returns `path` from arg_iterator.next(), which is owned by arg_iterator and freed by `defer arg_iterator.deinit()` (and the caller frees it again); fix returns allocator.dupeZ(path)."
+  },
+  {
+    "commit": "e9b54245da",
+    "file": "src/tigerbeetle/cli.zig",
+    "lines": [176, 292, 294],
+    "bug": "leak",
+    "scope": "file",
+    "notes": "For the repl command the parsed addresses and the args iterator are never freed (deinit skips .repl and args is not stored); fix stores args_allocated in Repl and frees addresses for repl too."
+  },
+  {
+    "commit": "392ed93d6a",
+    "file": "src/lsm/manifest_level.zig",
+    "lines": [290],
+    "bug": "invalidation",
+    "scope": "cross-file",
+    "notes": "`table` points into level.tables (SegmentedArray) and table.key_max is read after level.tables.remove_elements() shifted/released that memory; fix copies key_max before removal."
+  },
+  {
+    "commit": "b410c85161",
+    "file": "src/lsm/groove.zig",
+    "lines": [773, 779],
+    "bug": "aliasing",
+    "scope": "cross-file",
+    "notes": "`object` may point into the object tree's mutable table; groove.objects.remove(object) overwrites it with a tombstone before object.id/timestamp and index fields are read. Fix removes the object last."
+  },
+  {
+    "commit": "33836e50f1",
+    "file": "src/lsm/groove.zig",
+    "lines": [598, 602],
+    "bug": "undefined-read",
+    "scope": "file",
+    "notes": "If all workers finish synchronously inside lookup_start(), finish() sets context.* = undefined (and calls the callback) while start_workers is still looping and reading context.workers_busy; fix holds an extra worker count until after the loop."
+  },
+  {
+    "commit": "4da3bd049b",
+    "file": "src/lsm/posted_groove.zig",
+    "lines": [235, 243],
+    "bug": "undefined-read",
+    "scope": "file",
+    "notes": "Same as the Groove fix: synchronous worker completion can call finish() (context.* = undefined) mid-loop, after which the loop condition and workers_busy check read the invalidated context."
+  },
+  {
+    "commit": "5f7ccd7803",
+    "file": "src/lsm/groove.zig",
+    "lines": [651, 711],
+    "bug": "use-after-free",
+    "scope": "file",
+    "notes": "worker_finished() may finish the whole prefetch and invoke the user callback, which can reuse the PrefetchContext memory; lookup_finish then writes worker.* = undefined into memory now owned by someone else. Fix sets worker undefined before calling worker_finished()."
+  },
+  {
+    "commit": "bf4146c4cd",
+    "file": "src/io.zig",
+    "lines": [193, 197],
+    "bug": "stored-escape",
+    "scope": "cross-file",
+    "notes": "A pointer to the switch-prong-local timespec `ts` is stored into the io_uring SQE, which the kernel reads after the function returns; fix stores the timespec inside the completion's operation."
+  },
+  {
+    "commit": "2c85e91e94",
+    "file": "src/io.zig",
+    "lines": [192, 193],
+    "bug": "stored-escape",
+    "scope": "cross-file",
+    "notes": "`|op|` captures the union payload by value, so &op.timespec points at a prong-local copy that is stored in the SQE and dangles after the prong; fix captures by pointer (`|*op|`)."
+  },
+  {
+    "commit": "7388fdcc07",
+    "file": "src/lsm/manifest.zig",
+    "lines": [330, 340],
+    "bug": "invalidation-indirect",
+    "scope": "cross-file",
+    "notes": "While iterating manifest_level ascending, a full buffer triggers manifest_level.remove_tables(), which mutates the SegmentedArray the iterator walks, invalidating subsequent it.next() results; fix iterates descending."
+  },
+  {
+    "commit": "4fbacd0d37",
+    "file": "src/lsm/tree_fuzz.zig",
+    "lines": [327, 387],
+    "bug": "buffer-reuse",
+    "scope": "cross-file",
+    "notes": "The lookup callback's *const Value points into a grid data block but is stored in env.lookup_value and dereferenced after further ticks, when the block may be reused; fix stores a copy of the Value."
+  },
+  {
+    "commit": "d9e7bdda2c",
+    "file": "src/clients/node/src/node.zig",
+    "lines": [164],
+    "bug": "use-after-free",
+    "scope": "function",
+    "notes": "`defer context.client.deinit()` destroys the client on the success path even though the heap context holding it is returned to JS and used later; fix changes defer to errdefer."
+  },
+  {
+    "commit": "d62872d99f",
+    "file": "src/lsm/scan_tree.zig",
+    "lines": [764, 894],
+    "bug": "undefined-read",
+    "scope": "file",
+    "notes": "When no data-block range is found, iterating_values.iterator is left undefined but move_next() later calls iterator.empty() on it; fix wraps it in a union with a .none state."
+  },
+  {
+    "commit": "fd1c22db88",
+    "file": "src/clients/c/tb_client/context.zig",
+    "lines": [529, 530],
+    "bug": "undefined-read",
+    "scope": "cross-file",
+    "notes": "Caller-allocated packets have batch_next uninitialized until request() runs; on shutdown cancel() follows batch_next as a wild pointer. Fix initializes private packet fields in on_submit."
+  },
+  {
+    "commit": "4c93f7d894",
+    "file": "src/clients/node/node.zig",
+    "lines": [323, 328],
+    "bug": "bad-free",
+    "scope": "file",
+    "notes": "On error statuses on_completion leaves packet.data_size as a byte size, but on_complete_js bitcasts it to BufferSize{event_count,...} and frees a slice of the wrong length; fix always rewrites data_size as BufferSize."
+  },
+  {
+    "commit": "bf1fe26d56",
+    "file": "src/lsm/groove.zig",
+    "lines": [1384, 1386],
+    "bug": "invalidation",
+    "scope": "cross-file",
+    "notes": "`object` is a pointer into objects_cache, but objects_cache.remove(key) runs before the index loop dereferences object; fix moves the cache removal last."
+  },
+  {
+    "commit": "002f5426f4",
+    "file": "src/aof.zig",
+    "lines": [243, 246],
+    "bug": "undefined-read",
+    "scope": "function",
+    "notes": "readAll() return is ignored and the whole 1MiB heap skip_buffer (uninitialized past a short read) is searched; fix slices skip_buffer[0..bytes_read]."
+  },
+  {
+    "commit": "890da46d1a",
+    "file": "src/lsm/groove.zig",
+    "lines": [487, 488, 491],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "prefetch_ids capacity is always allocated but the errdefer only frees it when use_id, so it leaks if the later prefetch_objects allocation fails; fix makes the errdefer unconditional."
+  },
+  {
+    "commit": "d19690b101",
+    "file": "src/message_bus.zig",
+    "lines": [130],
+    "bug": "leak",
+    "scope": "file",
+    "notes": "The replica's accept_fd opened in init is never closed in deinit; fix closes it."
+  },
+  {
+    "commit": "efddf9b36e",
+    "file": "src/vsr/replica_format.zig",
+    "lines": [59, 65],
+    "bug": "leak",
+    "scope": "function",
+    "notes": "wal_buffer is freed only via errdefer, so it leaks on success; fix changes errdefer to defer."
+  },
+  {
+    "commit": "2e05aeb78e",
+    "file": "src/vsr/replica.zig",
+    "lines": [3729],
+    "bug": "leak",
+    "scope": "cross-file",
+    "notes": "Discarding the pipeline pops prepares without unref'ing their pooled messages, leaking message-pool slots; fix unrefs each popped prepare.message."
+  },
+  {
+    "commit": "90840de130",
+    "file": "src/vsr/client.zig",
+    "lines": [196, 200],
+    "bug": "leak",
+    "scope": "cross-file",
+    "notes": "message.ref() is taken while building the queue entry, and if push() fails with NoSpaceLeft the function returns without unref'ing; fix checks full() before taking the ref."
+  },
+  {
+    "commit": "0e85396033",
+    "file": "src/vr/replica.zig",
+    "lines": [1710, 1720],
+    "bug": "leak",
+    "scope": "cross-file",
+    "notes": "Evicting a client removes its client_table entry but never unrefs the entry's reply message (only a header copy is kept); fix tracks the evictee's *Message and unrefs it."
+  },
+  {
+    "commit": "bdbb2fe7d0",
+    "file": "src/clients/node/src/node.zig",
+    "lines": [462, 465, 484],
+    "bug": "missing-errdefer",
+    "scope": "cross-file",
+    "notes": "user_data_from_value creates a V8 reference to the callback, which leaks on the later error returns (unknown operation, pool exhausted, decode error); fix creates the reference last."
+  },
+  {
+    "commit": "5713a299a1",
+    "file": "src/io/linux.zig",
+    "lines": [1504],
+    "bug": "undefined-read",
+    "scope": "cross-file",
+    "notes": "`undefined` is passed as the *Context pointer to self.read(), which stores it and later passes it back through safety-checked pointer casts; fix passes a valid pointer to a ZST."
+  },
+  {
+    "commit": "0daf7a5536",
+    "file": "src/clients/c/tb_client/context.zig",
+    "lines": [251, 703],
+    "bug": "undefined-read",
+    "scope": "file",
+    "notes": "Context is created with allocator.create(), which does not apply default field values, so previous_request_latency/instant (default null) are read uninitialized; fix initializes the whole struct with context.* = .{...}."
+  },
+  {
+    "commit": "cb518b1e2e",
+    "file": "src/state_machine.zig",
+    "lines": [2571, 2877, 3183],
+    "bug": "invalidation-indirect",
+    "scope": "cross-file",
+    "notes": "dr_account and cr_account are pointers into the groove object cache; updating dr_account can evict/move cache entries, so cr_account dangles when passed to the second update(). Fix makes Groove.get return copies."
+  },
+  {
+    "commit": "7c28f8d1cb",
+    "file": "src/message_pool.zig",
+    "lines": [200, 205],
+    "bug": "missing-errdefer",
+    "scope": "function",
+    "notes": "In the per-message allocation loop, a failing allocator.create(Message) leaks the just-allocated buffer and all previously pooled messages; fix batches allocations with errdefers."
+  },
+  {
+    "commit": "24409123a7",
+    "file": "src/lsm/tree.zig",
+    "lines": [947],
+    "bug": "undefined-read",
+    "scope": "cross-file",
+    "notes": "compaction_table_immutable.snapshot is set to undefined in Compaction.init and only assigned on the first compaction, but is read here before that; fix computes snapshot_min from compaction_op."
+  },
+  {
+    "commit": "7b66380166",
+    "file": "src/testing/vortex/supervisor.zig",
+    "lines": [114, 144],
+    "bug": "block-escape",
+    "scope": "cross-file",
+    "notes": "datafile slices a loop-body-local buffer and is handed to Replica.create, which keeps it beyond the iteration; fix lifts the buffers out of the loop."
+  }
+]
